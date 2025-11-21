@@ -1,7 +1,8 @@
 version: '3.8'
 
 services:
-  openmemory:
+  backend:
+    container_name: openmemory
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -68,13 +69,13 @@ services:
 
       # Metadata Backend (SQLite/PostgreSQL)
       - OM_METADATA_BACKEND=${OM_METADATA_BACKEND:-sqlite}
-      - OM_PG_HOST=${OM_PG_HOST:-}
+      - OM_PG_HOST=${OM_PG_HOST:-db}
       - OM_PG_PORT=${OM_PG_PORT:-5432}
-      - OM_PG_DB=${OM_PG_DB:-}
-      - OM_PG_USER=${OM_PG_USER:-}
-      - OM_PG_PASSWORD=${OM_PG_PASSWORD:-}
+      - OM_PG_DB=${OM_PG_DB:-openmemory}
+      - OM_PG_USER=${OM_PG_USER:-openmemory}
+      - OM_PG_PASSWORD=${OM_PG_PASSWORD:-openmemory_secure_password}
       - OM_PG_SCHEMA=${OM_PG_SCHEMA:-public}
-      - OM_PG_TABLE=${OM_PG_TABLE:-openmemory_memories}
+      - OM_PG_TABLE=${OM_PG_TABLE:-memories}
       - OM_PG_SSL=${OM_PG_SSL:-disable}
 
       # Vector Backend (SQLite/Weaviate)
@@ -126,6 +127,19 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
+
+  dashboard:
+    container_name: openmemory-dashboard
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    ports:
+      - '3001:3000'
+    environment:
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    depends_on:
+      - backend
+    restart: unless-stopped
 
 volumes:
   openmemory_data:

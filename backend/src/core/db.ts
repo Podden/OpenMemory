@@ -30,6 +30,7 @@ type q_type = {
     get_vec: { get: (id: string, sector: string) => Promise<any> };
     get_vecs_by_id: { all: (id: string) => Promise<any[]> };
     get_vecs_by_sector: { all: (sector: string) => Promise<any[]> };
+    get_vecs_by_sector_and_user: { all: (sector: string, user_id: string) => Promise<any[]> };
     get_vecs_batch: { all: (ids: string[], sector: string) => Promise<any[]> };
     del_vec: { run: (...p: any[]) => Promise<void> };
     del_vec_sector: { run: (...p: any[]) => Promise<void> };
@@ -318,6 +319,13 @@ if (is_pg) {
                     sector,
                 ]),
         },
+        get_vecs_by_sector_and_user: {
+            all: (sector, user_id) =>
+                all_async(`select id,v,dim from ${v} where sector=$1 and user_id=$2`, [
+                    sector,
+                    user_id,
+                ]),
+        },
         get_vecs_batch: {
             all: (ids: string[], sector: string) => {
                 if (!ids.length) return Promise.resolve([]);
@@ -534,10 +542,26 @@ if (is_pg) {
     run_async = exec;
     get_async = one;
     all_async = many;
+    let tx_active = false;
     transaction = {
-        begin: () => exec("BEGIN TRANSACTION"),
-        commit: () => exec("COMMIT"),
-        rollback: () => exec("ROLLBACK"),
+        begin: async () => {
+            if (tx_active) {
+                console.error('[DB] TX already active, skipping BEGIN');
+                return;
+            }
+            await exec('BEGIN TRANSACTION');
+            tx_active = true;
+        },
+        commit: async () => {
+            if (!tx_active) return;
+            await exec('COMMIT');
+            tx_active = false;
+        },
+        rollback: async () => {
+            if (!tx_active) return;
+            await exec('ROLLBACK');
+            tx_active = false;
+        },
     };
     q = {
         ins_mem: {
@@ -653,6 +677,13 @@ if (is_pg) {
         get_vecs_by_sector: {
             all: (sector) =>
                 many("select id,v,dim from vectors where sector=?", [sector]),
+        },
+        get_vecs_by_sector_and_user: {
+            all: (sector, user_id) =>
+                many("select id,v,dim from vectors where sector=? and user_id=?", [
+                    sector,
+                    user_id,
+                ]),
         },
         get_vecs_batch: {
             all: (ids: string[], sector: string) => {

@@ -706,7 +706,10 @@ export async function hsg_query(
         > = {};
         for (const s of ss) {
             const qv = qe[s];
-            const vecs = await q.get_vecs_by_sector.all(s);
+            // Filter by user_id BEFORE vector search if provided
+            const vecs = f?.user_id 
+                ? await q.get_vecs_by_sector_and_user.all(s, f.user_id)
+                : await q.get_vecs_by_sector.all(s);
             const sims: Array<{ id: string; similarity: number }> = [];
             for (const vr of vecs) {
                 const mv = get_vec(vr.id, vr.v);
@@ -755,7 +758,7 @@ export async function hsg_query(
         for (const mid of Array.from(ids)) {
             const m = await q.get_mem.get(mid);
             if (!m || (f?.minSalience && m.salience < f.minSalience)) continue;
-            if (f?.user_id && m.user_id !== f.user_id) continue;
+            // user_id filter is now applied in vector search, no need to check again
             const mvf = await calc_multi_vec_fusion_score(mid, qe, w);
             const csr = await calculateCrossSectorResonanceScore(
                 m.primary_sector,
